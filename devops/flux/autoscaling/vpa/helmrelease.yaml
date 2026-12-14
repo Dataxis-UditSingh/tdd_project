@@ -1,0 +1,55 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vertical-pod-autoscaler
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: vertical-pod-autoscaler
+  targetNamespace: kube-system
+
+  chart:
+    spec:
+      chart: vertical-pod-autoscaler
+      version: "0.18.0"
+      sourceRef:
+        kind: HelmRepository
+        name: autoscaler
+        namespace: flux-system
+      interval: 1h
+
+  install:
+    createNamespace: false
+    crds: CreateReplace
+
+  upgrade:
+    crds: CreateReplace
+
+  values:
+    crds:
+      enabled: true
+      keep: true
+
+    recommender:
+      enabled: true
+      replicas: 1
+
+    updater:
+      enabled: true
+      replicas: 1
+
+    admissionController:
+      enabled: true
+      replicas: 1
+      registerWebhook: false
+      certManager:
+        enabled: true
+        createSelfSignedIssuer:
+          enabled: true
+      tls:
+        create: false
+
+      mutatingWebhookConfiguration:
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: tdd-backend

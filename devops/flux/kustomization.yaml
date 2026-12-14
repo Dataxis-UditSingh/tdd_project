@@ -7,3 +7,4 @@ resources:
   - bootstrap/kyverno-kustomization.yaml
   - bootstrap/openbao-kustomization.yaml
   - bootstrap/applications-kustomization.yaml
+  - bootstrap/vpa-kustomization.yaml
