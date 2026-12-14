@@ -8,6 +8,8 @@ metadata:
 spec:
   interval: 1m
 
+  suspend: true
+
   path: ./devops/flux/infrastructure
 
   prune: true
