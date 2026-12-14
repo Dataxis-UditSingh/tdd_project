@@ -7,3 +7,11 @@ resources:
   - configmap.yaml
   - deployment.yaml
   - service.yaml
+
+configMapGenerator:
+  - name: data-prepper-metrics-template
+    namespace: observability
+    files:
+      - templates/ss4o_metrics.json
+    options:
+      disableNameSuffixHash: true

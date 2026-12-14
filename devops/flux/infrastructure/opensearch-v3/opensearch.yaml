@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opensearch-v3-data
+  namespace: observability
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opensearch-v3
+  namespace: observability
+spec:
+  serviceName: opensearch-v3
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opensearch-v3
+  template:
+    metadata:
+      labels:
+        app: opensearch-v3
+    spec:
+      containers:
+        - name: opensearch
+          args:
+            - "-Epath.repo=/mnt/opensearch-snapshots"
+          image: opensearchproject/opensearch:3.10.1
+          ports:
+            - name: http
+              containerPort: 9200
+            - name: performance
+              containerPort: 9600
+          env:
+            - name: discovery.type
+              value: single-node
+            - name: plugins.security.disabled
+              value: "true"
+            - name: OPENSEARCH_JAVA_OPTS
+              value: "-Xms512m -Xmx512m"
+            - name: bootstrap.memory_lock
+              value: "false"
+            - name: DISABLE_INSTALL_DEMO_CONFIG
+              value: "true"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: 1
+              memory: 2Gi
+          volumeMounts:
+            - name: opensearch-data
+              mountPath: /usr/share/opensearch/data
+            - name: snapshot-repo
+              mountPath: /mnt/opensearch-snapshots
+      volumes:
+        - name: opensearch-data
+          persistentVolumeClaim:
+            claimName: opensearch-v3-data
+        - name: snapshot-repo
+          hostPath:
+            path: /mnt/opensearch-snapshots
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensearch-v3
+  namespace: observability
+spec:
+  type: ClusterIP
+  selector:
+    app: opensearch-v3
+  ports:
+    - name: http
+      port: 9200
+      targetPort: 9200

@@ -1,0 +1,129 @@
+apiVersion: v1
+data:
+  pipelines.yaml: |
+    version: "2"
+
+    otel-telemetry:
+      source:
+        otlp:
+          port: 21893
+          ssl: false
+
+      route:
+        - logs: 'getEventType() == "LOG"'
+        - traces: 'getEventType() == "TRACE"'
+        - metrics: 'getEventType() == "METRIC"'
+
+      sink:
+        - pipeline:
+            name: otel-logs
+            routes: [logs]
+
+        - pipeline:
+            name: otel-traces
+            routes: [traces]
+
+        - pipeline:
+            name: otel-metrics
+            routes: [metrics]
+
+    otel-logs:
+      source:
+        pipeline:
+          name: otel-telemetry
+
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index: "otel-logs-%{yyyy.MM.dd}"
+
+    otel-traces:
+      source:
+        pipeline:
+          name: otel-telemetry
+
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index: "otel-traces-%{yyyy.MM.dd}"
+
+    otel-metrics:
+      source:
+        pipeline:
+          name: otel-telemetry
+
+      processor:
+        - otel_metrics:
+            calculate_histogram_buckets: true
+            calculate_exponential_histogram_buckets: true
+            exponential_histogram_max_allowed_scale: 10
+            flatten_attributes: false
+
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index: "otel-metrics-%{yyyy.MM.dd}"
+
+    native-trace-entry:
+      delay: "100"
+      source:
+        otel_trace_source:
+          ssl: false
+      sink:
+        - pipeline:
+            name: native-trace-raw
+        - pipeline:
+            name: native-service-map
+
+    native-trace-raw:
+      source:
+        pipeline:
+          name: native-trace-entry
+      processor:
+        - otel_traces:
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index_type: trace-analytics-raw
+
+    native-service-map:
+      delay: "100"
+      source:
+        pipeline:
+          name: native-trace-entry
+      processor:
+        - service_map:
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index_type: trace-analytics-service-map
+
+    native-metrics:
+      source:
+        otel_metrics_source:
+          ssl: false
+      processor:
+        - otel_metrics:
+      sink:
+        - opensearch:
+            hosts:
+              - "http://opensearch-v3.observability.svc.cluster.local:9200"
+            index: otel_metrics
+kind: ConfigMap
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","data":{"pipelines.yaml":"version: \"2\"\n\notel-telemetry:\n  source:\n    otlp:\n      port: 21893\n      ssl: false\n\n  route:\n    - logs: 'getEventType() == \"LOG\"'\n    - traces: 'getEventType() == \"TRACE\"'\n    - metrics: 'getEventType() == \"METRIC\"'\n\n  sink:\n    - pipeline:\n        name: otel-logs\n        routes: [logs]\n\n    - pipeline:\n        name: otel-traces\n        routes: [traces]\n\n    - pipeline:\n        name: otel-metrics\n        routes: [metrics]\n\notel-logs:\n  source:\n    pipeline:\n      name: otel-telemetry\n\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index: \"otel-logs-%{yyyy.MM.dd}\"\n\notel-traces:\n  source:\n    pipeline:\n      name: otel-telemetry\n\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index: \"otel-traces-%{yyyy.MM.dd}\"\n\notel-metrics:\n  source:\n    pipeline:\n      name: otel-telemetry\n\n  processor:\n    - otel_metrics:\n        calculate_histogram_buckets: true\n        calculate_exponential_histogram_buckets: true\n        exponential_histogram_max_allowed_scale: 10\n        flatten_attributes: false\n\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index: \"otel-metrics-%{yyyy.MM.dd}\"\n\nnative-trace-entry:\n  delay: \"100\"\n  source:\n    otel_trace_source:\n      ssl: false\n  sink:\n    - pipeline:\n        name: native-trace-raw\n    - pipeline:\n        name: native-service-map\n\nnative-trace-raw:\n  source:\n    pipeline:\n      name: native-trace-entry\n  processor:\n    - otel_traces:\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index_type: trace-analytics-raw\n\nnative-service-map:\n  delay: \"100\"\n  source:\n    pipeline:\n      name: native-trace-entry\n  processor:\n    - service_map:\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index_type: trace-analytics-service-map\n\nnative-metrics:\n  source:\n    otel_metrics_source:\n      ssl: false\n  processor:\n    - otel_metrics:\n  sink:\n    - opensearch:\n        hosts:\n          - \"http://opensearch-v3.observability.svc.cluster.local:9200\"\n        index: otel_metrics\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"data-prepper-config","namespace":"observability"}}
+  creationTimestamp: "2026-11-16T07:08:27Z"
+  labels:
+    kustomize.toolkit.fluxcd.io/name: tdd-infrastructure
+    kustomize.toolkit.fluxcd.io/namespace: flux-system
+  name: data-prepper-config
+  namespace: observability
+  resourceVersion: "11901476"
+  uid: e5b51c1e-d91c-4cec-9d2d-294824c4f8a8

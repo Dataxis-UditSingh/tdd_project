@@ -27,6 +27,16 @@ data:
         tls:
           insecure: true
 
+      otlp/native-traces:
+        endpoint: data-prepper.observability.svc.cluster.local:21890
+        tls:
+          insecure: true
+
+      otlp/native-metrics:
+        endpoint: data-prepper.observability.svc.cluster.local:21891
+        tls:
+          insecure: true
+
     service:
       extensions:
         - health_check
@@ -48,6 +58,7 @@ data:
             - batch
           exporters:
             - otlp
+            - otlp/native-traces
             - debug
 
         metrics:
@@ -57,4 +68,5 @@ data:
             - batch
           exporters:
             - otlp
+            - otlp/native-metrics
             - debug

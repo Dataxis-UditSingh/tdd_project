@@ -12,3 +12,13 @@ spec:
       port: 21893
       targetPort: 21893
       protocol: TCP
+
+    - name: otlp-traces
+      port: 21890
+      targetPort: 21890
+      protocol: TCP
+
+    - name: otlp-metrics
+      port: 21891
+      targetPort: 21891
+      protocol: TCP

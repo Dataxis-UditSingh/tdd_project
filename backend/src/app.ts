@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cors from 'cors';
 import { challenges } from './data.js';
@@ -37,4 +38,39 @@ app.get('/api/challenges/:id', (req, res) => {
   }
 
   return res.json(challenge);
+});
+
+// Workflow orchestration: Backend -> Order Service -> Inventory Service
+app.post('/api/workflow/order', async (req, res) => {
+  const orderServiceUrl =
+    process.env.ORDER_SERVICE_URL || 'http://localhost:4101';
+
+  try {
+    const response = await fetch(`${orderServiceUrl}/api/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(req.headers['x-request-id']
+          ? { 'x-request-id': req.headers['x-request-id'] as string }
+          : {}),
+      },
+      body: JSON.stringify({
+        productId: req.body.productId || 'product-001',
+        quantity: req.body.quantity || 1,
+      }),
+    });
+
+    const data = await response.json();
+
+    return res.status(response.status).json({
+      workflow: 'backend-order-inventory',
+      service: 'tdd-backend',
+      downstream: data,
+    });
+  } catch (error) {
+    return res.status(502).json({
+      message: 'Unable to reach Order Service',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
 });

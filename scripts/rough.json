@@ -1,0 +1,411 @@
+{
+    "$schema": "https://vega.github.io/schema/vega/v5.json",
+    "description": "Dynamic OpenSearch service connectivity topology",
+    "padding": 30,
+    "autosize": {
+        "type": "fit",
+        "contains": "padding"
+    },
+    "signals": [
+        {
+            "name": "nodeRadius",
+            "value": 48
+        },
+        {
+            "name": "graphY",
+            "value": 220
+        }
+    ],
+    "data": [
+        {
+            "name": "edges",
+            "url": {
+                "%context%": true,
+                "%timefield%": "observedAt",
+                "index": "otel-service-edges",
+                "body": {
+                    "size": 1000
+                }
+            },
+            "format": {
+                "property": "hits.hits"
+            },
+            "transform": [
+                {
+                    "type": "formula",
+                    "expr": "datum._source.from",
+                    "as": "source"
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum._source.to",
+                    "as": "target"
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum._source.endpoint",
+                    "as": "endpoint"
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum._source.method",
+                    "as": "method"
+                },
+                {
+                    "type": "aggregate",
+                    "groupby": [
+                        "source",
+                        "target",
+                        "endpoint",
+                        "method"
+                    ],
+                    "ops": [
+                        "count"
+                    ],
+                    "as": [
+                        "requests"
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "nodeBase",
+            "source": "edges",
+            "transform": [
+                {
+                    "type": "fold",
+                    "fields": [
+                        "source",
+                        "target"
+                    ],
+                    "as": [
+                        "role",
+                        "service"
+                    ]
+                },
+                {
+                    "type": "aggregate",
+                    "groupby": [
+                        "service"
+                    ]
+                },
+                {
+                    "type": "formula",
+                    "expr": "indexof(['tdd-frontend','tdd-backend','order-service','inventory-service'], datum.service)",
+                    "as": "flowOrder"
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum.flowOrder < 0 ? 999 : datum.flowOrder",
+                    "as": "flowOrder"
+                },
+                {
+                    "type": "collect",
+                    "sort": {
+                        "field": "flowOrder",
+                        "order": "ascending"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "nodes",
+            "source": "nodeBase",
+            "transform": [
+                {
+                    "type": "window",
+                    "ops": [
+                        "row_number"
+                    ],
+                    "as": [
+                        "rank"
+                    ]
+                },
+                {
+                    "type": "formula",
+                    "expr": "width * (datum.rank - 0.5) / length(data('nodeBase'))",
+                    "as": "x"
+                },
+                {
+                    "type": "formula",
+                    "expr": "graphY",
+                    "as": "y"
+                }
+            ]
+        },
+        {
+            "name": "connections",
+            "source": "edges",
+            "transform": [
+                {
+                    "type": "lookup",
+                    "from": "nodes",
+                    "key": "service",
+                    "fields": [
+                        "source"
+                    ],
+                    "values": [
+                        "x",
+                        "y"
+                    ],
+                    "as": [
+                        "sx",
+                        "sy"
+                    ]
+                },
+                {
+                    "type": "lookup",
+                    "from": "nodes",
+                    "key": "service",
+                    "fields": [
+                        "target"
+                    ],
+                    "values": [
+                        "x",
+                        "y"
+                    ],
+                    "as": [
+                        "tx",
+                        "ty"
+                    ]
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum.tx >= datum.sx ? datum.sx + nodeRadius + 5 : datum.sx - nodeRadius - 5",
+                    "as": "startX"
+                },
+                {
+                    "type": "formula",
+                    "expr": "datum.tx >= datum.sx ? datum.tx - nodeRadius - 16 : datum.tx + nodeRadius + 16",
+                    "as": "endX"
+                },
+                {
+                    "type": "formula",
+                    "expr": "(datum.sx + datum.tx) / 2",
+                    "as": "midX"
+                }
+            ]
+        }
+    ],
+    "scales": [
+        {
+            "name": "serviceColor",
+            "type": "ordinal",
+            "domain": {
+                "data": "nodes",
+                "field": "service"
+            },
+            "range": [
+                "#2563eb",
+                "#0d9488",
+                "#7c3aed",
+                "#ea580c",
+                "#0891b2",
+                "#db2777",
+                "#65a30d",
+                "#9333ea"
+            ]
+        }
+    ],
+    "marks": [
+        {
+            "type": "rule",
+            "from": {
+                "data": "connections"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "startX"
+                    },
+                    "x2": {
+                        "field": "endX"
+                    },
+                    "y": {
+                        "field": "sy"
+                    },
+                    "y2": {
+                        "field": "ty"
+                    },
+                    "stroke": {
+                        "value": "#94a3b8"
+                    },
+                    "strokeWidth": {
+                        "value": 3
+                    },
+                    "strokeOpacity": {
+                        "value": 0.9
+                    }
+                }
+            }
+        },
+        {
+            "type": "symbol",
+            "from": {
+                "data": "connections"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "endX"
+                    },
+                    "y": {
+                        "field": "ty"
+                    },
+                    "shape": {
+                        "value": "triangle"
+                    },
+                    "angle": {
+                        "signal": "datum.tx >= datum.sx ? 90 : 270"
+                    },
+                    "size": {
+                        "value": 250
+                    },
+                    "fill": {
+                        "value": "#64748b"
+                    },
+                    "stroke": {
+                        "value": "#64748b"
+                    }
+                }
+            }
+        },
+        {
+            "type": "text",
+            "from": {
+                "data": "connections"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "midX"
+                    },
+                    "y": {
+                        "signal": "graphY - 72"
+                    },
+                    "text": {
+                        "signal": "datum.method + '  ' + datum.endpoint"
+                    },
+                    "align": {
+                        "value": "center"
+                    },
+                    "baseline": {
+                        "value": "middle"
+                    },
+                    "fontSize": {
+                        "value": 12
+                    },
+                    "fontWeight": {
+                        "value": "bold"
+                    },
+                    "fill": {
+                        "value": "#334155"
+                    },
+                    "limit": {
+                        "value": 180
+                    }
+                }
+            }
+        },
+        {
+            "type": "text",
+            "from": {
+                "data": "connections"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "midX"
+                    },
+                    "y": {
+                        "signal": "graphY + 52"
+                    },
+                    "text": {
+                        "signal": "'Requests: ' + datum.requests"
+                    },
+                    "align": {
+                        "value": "center"
+                    },
+                    "baseline": {
+                        "value": "middle"
+                    },
+                    "fontSize": {
+                        "value": 12
+                    },
+                    "fill": {
+                        "value": "#64748b"
+                    }
+                }
+            }
+        },
+        {
+            "type": "symbol",
+            "from": {
+                "data": "nodes"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "x"
+                    },
+                    "y": {
+                        "field": "y"
+                    },
+                    "shape": {
+                        "value": "circle"
+                    },
+                    "size": {
+                        "signal": "nodeRadius * nodeRadius * 4"
+                    },
+                    "fill": {
+                        "scale": "serviceColor",
+                        "field": "service"
+                    },
+                    "stroke": {
+                        "value": "#ffffff"
+                    },
+                    "strokeWidth": {
+                        "value": 3
+                    }
+                }
+            }
+        },
+        {
+            "type": "text",
+            "from": {
+                "data": "nodes"
+            },
+            "encode": {
+                "update": {
+                    "x": {
+                        "field": "x"
+                    },
+                    "y": {
+                        "field": "y"
+                    },
+                    "text": {
+                        "field": "service"
+                    },
+                    "align": {
+                        "value": "center"
+                    },
+                    "baseline": {
+                        "value": "middle"
+                    },
+                    "fontSize": {
+                        "value": 12
+                    },
+                    "fontWeight": {
+                        "value": "bold"
+                    },
+                    "fill": {
+                        "value": "#ffffff"
+                    },
+                    "limit": {
+                        "value": 100
+                    }
+                }
+            }
+        }
+    ]
+}

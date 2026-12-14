@@ -4,7 +4,6 @@ metadata:
   name: tdd-backend
   namespace: tdd-backend
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: tdd-backend

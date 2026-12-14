@@ -1,3 +1,4 @@
+
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -8,8 +9,11 @@ spec:
   scaleTargetRef:
     name: tdd-backend
 
-  minReplicaCount: 1
+  minReplicaCount: 2
   maxReplicaCount: 5
+
+  pollingInterval: 30
+  cooldownPeriod: 300
 
   triggers:
     - type: cpu

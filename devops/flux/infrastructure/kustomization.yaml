@@ -13,3 +13,4 @@ resources:
   - data-prepper
   - opensearch
   - opensearch-dashboards
+  - opensearch-v3

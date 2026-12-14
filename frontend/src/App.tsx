@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react';
-import { executeAgent, getChallenges } from './api';
-import type { AgentExecutionResponse, AgentId } from './api';
+import { executeAgent, getChallenges, runOrderWorkflow } from './api';
+import type { AgentExecutionResponse, AgentId, WorkflowOrderResponse } from './api';
 import type { Challenge } from './types';
 
 const agentOptions: { value: 'auto' | AgentId; label: string }[] = [
@@ -23,6 +23,11 @@ export default function App() {
   const [executing, setExecuting] = useState(false);
   const [agentError, setAgentError] = useState('');
   const [result, setResult] = useState<AgentExecutionResponse | null>(null);
+
+  const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [workflowError, setWorkflowError] = useState('');
+  const [workflowResult, setWorkflowResult] =
+    useState<WorkflowOrderResponse | null>(null);
 
   useEffect(() => {
     getChallenges()
@@ -52,6 +57,25 @@ export default function App() {
       );
     } finally {
       setExecuting(false);
+    }
+  }
+
+  async function handleOrderWorkflow() {
+    if (workflowLoading) return;
+
+    setWorkflowLoading(true);
+    setWorkflowError('');
+    setWorkflowResult(null);
+
+    try {
+      const response = await runOrderWorkflow('product-001', 1);
+      setWorkflowResult(response);
+    } catch (err) {
+      setWorkflowError(
+        err instanceof Error ? err.message : 'Workflow failed',
+      );
+    } finally {
+      setWorkflowLoading(false);
     }
   }
 
@@ -191,6 +215,42 @@ export default function App() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="workflow-panel">
+        <div>
+          <span className="eyebrow">MICROSERVICE WORKFLOW</span>
+          <h2>Service Integration Test</h2>
+          <p>
+            Trigger a real request through Backend, Order Service
+            and Inventory Service.
+          </p>
+        </div>
+
+        <button
+          className="workflow-button"
+          onClick={handleOrderWorkflow}
+          disabled={workflowLoading}
+        >
+          {workflowLoading ? 'Processing workflow…' : 'Run Order Workflow'}
+        </button>
+
+        {workflowError && (
+          <p className="agent-error" role="alert">
+            {workflowError}
+          </p>
+        )}
+
+        {workflowResult && (
+          <div className="workflow-result">
+            <h3>Workflow Response</h3>
+            <pre>
+              <code>
+                {JSON.stringify(workflowResult, null, 2)}
+              </code>
+            </pre>
+          </div>
+        )}
       </section>
     </main>
   );

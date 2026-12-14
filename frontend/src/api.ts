@@ -133,6 +133,60 @@ export interface AgentExecutionResponse {
   };
 }
 
+export interface WorkflowOrderResponse {
+  workflow: string;
+  service: string;
+  downstream: Record<string, unknown>;
+}
+
+export async function runOrderWorkflow(
+  productId = 'product-001',
+  quantity = 1,
+): Promise<WorkflowOrderResponse> {
+  const url = `${API_BASE_URL}/api/workflow/order`;
+  const startedAt = Date.now();
+
+  logger.info(`Frontend API request started: POST ${url}`);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ productId, quantity }),
+    });
+
+    const durationMs = Date.now() - startedAt;
+
+    recordApiRequest(
+      'POST',
+      '/api/workflow/order',
+      response.status,
+      durationMs,
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Workflow request failed');
+    }
+
+    logger.info(
+      `Frontend API request completed: POST ${url} status=${response.status} durationMs=${durationMs}`,
+    );
+
+    return data as WorkflowOrderResponse;
+  } catch (error) {
+    logger.error(`Frontend workflow request failed: POST ${url}`);
+
+    throw error instanceof Error
+      ? error
+      : new Error('Unable to execute workflow');
+  }
+}
+
+
 export async function executeAgent(
   message: string,
   preferredAgent?: AgentId,

@@ -27,6 +27,12 @@ spec:
             - name: otlp
               containerPort: 21893
               protocol: TCP
+            - name: otlp-traces
+              containerPort: 21890
+              protocol: TCP
+            - name: otlp-metrics
+              containerPort: 21891
+              protocol: TCP
 
           env:
             - name: OPENSEARCH_USERNAME
@@ -61,10 +67,21 @@ spec:
               mountPath: /mnt/secrets-store
               readOnly: true
 
+            - name: metrics-template
+              mountPath: /usr/share/data-prepper/templates
+              readOnly: true
+
       volumes:
         - name: pipelines
           configMap:
             name: data-prepper-config
+
+        - name: metrics-template
+          configMap:
+            name: data-prepper-metrics-template
+            items:
+              - key: ss4o_metrics.json
+                path: ss4o_metrics.json
 
         - name: openbao-secrets
           csi:
