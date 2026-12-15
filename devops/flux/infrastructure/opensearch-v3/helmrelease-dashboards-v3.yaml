@@ -5,6 +5,7 @@ metadata:
   namespace: observability
 spec:
   interval: 10m
+  suspend: true
   releaseName: opensearch-dashboards-v3
   targetNamespace: observability
   chart:
