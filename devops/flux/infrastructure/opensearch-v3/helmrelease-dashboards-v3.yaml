@@ -1,0 +1,20 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: opensearch-dashboards-v3
+  namespace: observability
+spec:
+  interval: 10m
+  releaseName: opensearch-dashboards-v3
+  targetNamespace: observability
+  chart:
+    spec:
+      chart: ./devops/helm/opensearch-dashboards-v3
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: tdd-project
+        namespace: flux-system
+      interval: 1m
+  install:
+    disableTakeOwnership: false

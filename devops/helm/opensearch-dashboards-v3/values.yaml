@@ -1,0 +1,24 @@
+replicaCount: 1
+
+image:
+  repository: opensearchproject/opensearch-dashboards
+  tag: "3.10.0"
+  pullPolicy: IfNotPresent
+
+service:
+  name: opensearch-dashboards-v3
+  type: ClusterIP
+  port: 5601
+  targetPort: 5601
+
+opensearch:
+  hosts: '["http://opensearch-v3.observability.svc.cluster.local:9200"]'
+  securityDisabled: "true"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

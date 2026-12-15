@@ -1,0 +1,6 @@
+apiVersion: v2
+name: opensearch-v3
+description: Custom Helm chart for OpenSearch V3
+type: application
+version: 1.0.0
+appVersion: "3.10.1"

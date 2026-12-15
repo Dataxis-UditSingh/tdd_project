@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opensearch-v3
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: opensearch-v3
+spec:
+  serviceName: opensearch-v3
+  replicas: {{ .Values.replicaCount }}
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app: opensearch-v3
+  template:
+    metadata:
+      labels:
+        app: opensearch-v3
+    spec:
+      containers:
+        - name: opensearch
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-Epath.repo={{ .Values.snapshot.mountPath }}"
+          env:
+            - name: discovery.type
+              value: {{ .Values.config.discoveryType | quote }}
+            - name: plugins.security.disabled
+              value: {{ .Values.config.securityDisabled | quote }}
+            - name: OPENSEARCH_JAVA_OPTS
+              value: {{ .Values.config.javaOpts | quote }}
+            - name: bootstrap.memory_lock
+              value: {{ .Values.config.memoryLock | quote }}
+            - name: DISABLE_INSTALL_DEMO_CONFIG
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 9200
+              protocol: TCP
+            - name: performance
+              containerPort: 9600
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: opensearch-data
+              mountPath: {{ .Values.persistence.mountPath }}
+            - name: snapshot-repo
+              mountPath: {{ .Values.snapshot.mountPath }}
+      volumes:
+        - name: opensearch-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim }}
+        - name: snapshot-repo
+          hostPath:
+            path: {{ .Values.snapshot.hostPath }}
+            type: Directory

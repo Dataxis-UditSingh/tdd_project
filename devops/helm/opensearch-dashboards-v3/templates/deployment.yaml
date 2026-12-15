@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensearch-dashboards-v3
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: opensearch-dashboards-v3
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: opensearch-dashboards-v3
+  template:
+    metadata:
+      labels:
+        app: opensearch-dashboards-v3
+    spec:
+      containers:
+        - name: dashboards
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 5601
+              protocol: TCP
+          env:
+            - name: OPENSEARCH_HOSTS
+              value: {{ .Values.opensearch.hosts | quote }}
+            - name: DISABLE_SECURITY_DASHBOARDS_PLUGIN
+              value: {{ .Values.opensearch.securityDisabled | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
