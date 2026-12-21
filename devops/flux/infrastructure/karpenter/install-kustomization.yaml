@@ -1,0 +1,13 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: karpenter-install
+  namespace: flux-system
+spec:
+  interval: 1m
+  path: ./devops/flux/infrastructure/karpenter/install
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: tdd-project

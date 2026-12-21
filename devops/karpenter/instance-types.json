@@ -1,0 +1,48 @@
+[
+  {
+    "name": "s-4x-arm64-linux",
+    "offerings": [
+      {
+        "capacityType": "on-demand",
+        "zone": "test-zone-a",
+        "price": 1.0
+      },
+      {
+        "capacityType": "on-demand",
+        "zone": "test-zone-b",
+        "price": 1.0
+      }
+    ],
+    "architecture": "arm64",
+    "operatingSystems": ["linux"],
+    "resources": {
+      "cpu": "4",
+      "memory": "16Gi",
+      "ephemeral-storage": "20Gi",
+      "pods": "64"
+    }
+  },
+  {
+    "name": "s-8x-arm64-linux",
+    "offerings": [
+      {
+        "capacityType": "on-demand",
+        "zone": "test-zone-a",
+        "price": 2.0
+      },
+      {
+        "capacityType": "on-demand",
+        "zone": "test-zone-b",
+        "price": 2.0
+      }
+    ],
+    "architecture": "arm64",
+    "operatingSystems": ["linux"],
+    "resources": {
+      "cpu": "8",
+      "memory": "32Gi",
+      "ephemeral-storage": "100Gi",
+      "pods": "64"
+    }
+  }
+]

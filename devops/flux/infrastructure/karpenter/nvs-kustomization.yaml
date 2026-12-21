@@ -1,0 +1,15 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: karpenter-nvs
+  namespace: flux-system
+spec:
+  interval: 1m
+  path: ./devops/flux/infrastructure/karpenter/nvs
+  prune: true
+  wait: true
+  dependsOn:
+    - name: karpenter-install
+  sourceRef:
+    kind: GitRepository
+    name: tdd-project

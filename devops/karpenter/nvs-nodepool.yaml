@@ -1,0 +1,31 @@
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: karpenter-nvs
+spec:
+  template:
+    metadata:
+      labels:
+        karpenter-nvs: "true"
+    spec:
+      expireAfter: 720h
+      nodeClassRef:
+        group: karpenter.kwok.sh
+        kind: KWOKNodeClass
+        name: karpenter-demo
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+      taints:
+        - key: karpenter-nvs
+          value: "true"
+          effect: NoSchedule
+  disruption:
+    budgets:
+      - nodes: 10%
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s

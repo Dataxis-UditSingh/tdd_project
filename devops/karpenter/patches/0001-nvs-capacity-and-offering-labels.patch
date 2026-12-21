@@ -1,0 +1,50 @@
+diff --git a/kwok/cloudprovider/cloudprovider.go b/kwok/cloudprovider/cloudprovider.go
+index f070b48..0295515 100644
+--- a/kwok/cloudprovider/cloudprovider.go
++++ b/kwok/cloudprovider/cloudprovider.go
+@@ -289,7 +289,7 @@ func (c CloudProvider) toNode(nodeClaim *v1.NodeClaim) (*corev1.Node, error) {
+ 			// KWOK nodes don't support overriding Karpenter's WellKnownResources,
+ 			// so we only apply resource requests, since NodeOverlay will not apply.
+ 			// If this changes in the future, we'll need to update capacity and allocatable values for KWOK nodes.
+-			Capacity:    nodeClaim.Spec.Resources.Requests,
++			Capacity:    lo.Assign(nodeClaim.Spec.Resources.Requests, instanceType.Capacity),
+ 			Allocatable: lo.Assign(nodeClaim.Spec.Resources.Requests, instanceType.Allocatable()),
+ 			Phase:       corev1.NodePending,
+ 		},
+diff --git a/kwok/cloudprovider/helpers.go b/kwok/cloudprovider/helpers.go
+index 8bca9c2..fef6e69 100644
+--- a/kwok/cloudprovider/helpers.go
++++ b/kwok/cloudprovider/helpers.go
+@@ -47,6 +47,8 @@ type KWOKOfferings []KWOKOffering
+ 
+ type KWOKOffering struct {
+ 	cloudprovider.Offering
++	CapacityType string `json:"capacityType"`
++	Zone         string `json:"zone"`
+ 	Requirements []corev1.NodeSelectorRequirement
+ }
+ 
+@@ -147,7 +149,22 @@ func setDefaultOptions(opts InstanceTypeOptions) InstanceTypeOptions {
+ 
+ 	// make sure all the instance types are available
+ 	for i := range opts.Offerings {
+-		opts.Offerings[i].Available = true
++		offering := &opts.Offerings[i]
++
++		offering.Requirements = append(offering.Requirements,
++			corev1.NodeSelectorRequirement{
++				Key:      v1.CapacityTypeLabelKey,
++				Operator: corev1.NodeSelectorOpIn,
++				Values:   []string{offering.CapacityType},
++			},
++			corev1.NodeSelectorRequirement{
++				Key:      corev1.LabelTopologyZone,
++				Operator: corev1.NodeSelectorOpIn,
++				Values:   []string{offering.Zone},
++			},
++		)
++
++		offering.Available = true
+ 	}
+ 
+ 	return opts

@@ -14,3 +14,4 @@ resources:
   - opensearch
   - opensearch-dashboards
   - opensearch-v3
+  - karpenter
