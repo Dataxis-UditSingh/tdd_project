@@ -5,3 +5,5 @@ resources:
   - namespace.yaml
   - ocirepository.yaml
   - helmrelease.yaml
+  - kafka-nodepool.yaml
+  - kafka-cluster.yaml
