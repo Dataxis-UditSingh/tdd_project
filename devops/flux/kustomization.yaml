@@ -8,3 +8,4 @@ resources:
   - bootstrap/openbao-kustomization.yaml
   - bootstrap/applications-kustomization.yaml
   - bootstrap/vpa-kustomization.yaml
+  - bootstrap/strimzi-kustomization.yaml
