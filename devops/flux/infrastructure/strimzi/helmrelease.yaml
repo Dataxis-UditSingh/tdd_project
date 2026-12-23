@@ -37,9 +37,8 @@ spec:
       limits:
         cpu: 500m
         memory: 512Mi
-        
+
     deploymentLabels:
-      app: strimzi
       environment: development
 
     securityContext:
