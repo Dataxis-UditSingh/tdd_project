@@ -1,8 +1,22 @@
-
 import { useEffect, useState } from 'react';
 import { executeAgent, getChallenges, runOrderWorkflow } from './api';
 import type { AgentExecutionResponse, AgentId, WorkflowOrderResponse } from './api';
 import type { Challenge } from './types';
+import SandboxPanel from './sandbox/SandboxPanel';
+import {
+  createSandbox,
+  getSandboxStatus,
+  getSandboxLogs,
+  getSandboxHistory,
+  cancelSandbox,
+} from './sandbox/sandbox-api';
+
+import type {
+  SandboxLanguage,
+  SandboxStatusResponse,
+  SandboxLogsResponse,
+  SandboxExecution,
+} from './sandbox/sandbox.types';
 
 const agentOptions: { value: 'auto' | AgentId; label: string }[] = [
   { value: 'auto', label: 'Auto-select agent' },
@@ -79,6 +93,187 @@ export default function App() {
     }
   }
 
+  const [sandboxExecuting, setSandboxExecuting] = useState(false);
+  const [sandboxError, setSandboxError] = useState('');
+  const [sandboxExecutionId, setSandboxExecutionId] = useState('');
+  const [sandboxMessage, setSandboxMessage] = useState('');
+  const [sandboxStatus, setSandboxStatus] =
+    useState<SandboxStatusResponse | null>(null);
+
+  const [sandboxLogs, setSandboxLogs] =
+    useState<SandboxLogsResponse | null>(null);
+
+  const [sandboxPollingError, setSandboxPollingError] = useState('');
+  const [sandboxHistory, setSandboxHistory] = useState<SandboxExecution[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [cancellingExecutionId, setCancellingExecutionId] = useState('');
+
+  async function handleSandboxExecute(
+    language: SandboxLanguage,
+    code: string,
+    timeoutSeconds: number,
+  ) {
+    if (sandboxExecuting) return;
+
+    setSandboxExecuting(true);
+    setSandboxError('');
+    setSandboxMessage('');
+    setSandboxExecutionId('');
+    setSandboxStatus(null);
+    setSandboxLogs(null);
+    setSandboxPollingError('');
+
+    try {
+      const response = await createSandbox({
+        language,
+        code,
+        timeoutSeconds,
+      });
+
+      setSandboxExecutionId(response.id);
+      setSandboxMessage(response.message);
+      setSandboxStatus({
+        id: response.id,
+        jobName: response.jobName,
+        namespace: response.namespace,
+        language: response.language,
+        timeoutSeconds: response.timeoutSeconds,
+        status: response.status,
+        timestamps: {
+          createdAt: new Date().toISOString(),
+          startedAt: null,
+          completedAt: null,
+        },
+        result: {},
+      });
+      await loadSandboxHistory();
+    } catch (err) {
+      setSandboxError(
+        err instanceof Error ? err.message : 'Sandbox execution failed.',
+      );
+    } finally {
+      setSandboxExecuting(false);
+    }
+  }
+  async function loadSandboxHistory() {
+    setHistoryLoading(true);
+    setHistoryError('');
+
+    try {
+      const response = await getSandboxHistory(20, 0);
+      setSandboxHistory(response.executions);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load sandbox history.',
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!sandboxExecutionId) return;
+
+    let stopped = false;
+    let requestInProgress = false;
+
+    const terminalStatuses = [
+      'SUCCEEDED',
+      'FAILED',
+      'TIMED_OUT',
+      'CANCELLED',
+      'EXPIRED',
+    ];
+
+    async function refreshExecution() {
+      if (stopped || requestInProgress) return;
+
+      requestInProgress = true;
+
+      try {
+        const status = await getSandboxStatus(sandboxExecutionId);
+
+        if (stopped) return;
+
+        setSandboxStatus(status);
+
+        try {
+          const logs = await getSandboxLogs(sandboxExecutionId);
+
+          if (!stopped) {
+            setSandboxLogs(logs);
+          }
+        } catch (logError) {
+          if (!stopped) {
+            setSandboxPollingError(
+              logError instanceof Error
+                ? logError.message
+                : 'Unable to retrieve execution logs.',
+            );
+          }
+        }
+
+        if (terminalStatuses.includes(status.status)) {
+          stopped = true;
+          void loadSandboxHistory();
+        }
+      } catch (statusError) {
+        if (!stopped) {
+          setSandboxPollingError(
+            statusError instanceof Error
+              ? statusError.message
+              : 'Unable to retrieve execution status.',
+          );
+        }
+      } finally {
+        requestInProgress = false;
+      }
+    }
+
+    void refreshExecution();
+
+    const intervalId = window.setInterval(() => {
+      void refreshExecution();
+    }, 2000);
+
+    return () => {
+      stopped = true;
+      window.clearInterval(intervalId);
+    };
+  }, [sandboxExecutionId]);
+  useEffect(() => {
+    void loadSandboxHistory();
+  }, []);
+  async function handleSandboxCancel(id: string) {
+    if (cancellingExecutionId) return;
+
+    setCancellingExecutionId(id);
+    setSandboxPollingError('');
+
+    try {
+      const response = await cancelSandbox(id);
+
+      setSandboxMessage(response.message);
+
+      // Refresh the selected execution status.
+      if (id === sandboxExecutionId) {
+        const status = await getSandboxStatus(id);
+        setSandboxStatus(status);
+      }
+
+      await loadSandboxHistory();
+    } catch (err) {
+      setSandboxPollingError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to cancel sandbox execution.',
+      );
+    } finally {
+      setCancellingExecutionId('');
+    }
+  }
   return (
     <main className="app">
       <section className="hero">
@@ -183,6 +378,34 @@ export default function App() {
           </section>
         )}
       </section>
+
+      <SandboxPanel
+        onExecute={handleSandboxExecute}
+        executing={sandboxExecuting}
+        executionId={sandboxExecutionId}
+        executionStatus={sandboxStatus}
+        executionLogs={sandboxLogs}
+        executionError={sandboxPollingError}
+        history={sandboxHistory}
+        historyLoading={historyLoading}
+        historyError={historyError}
+        onRefreshHistory={loadSandboxHistory}
+        onCancel={handleSandboxCancel}
+        cancellingExecutionId={cancellingExecutionId}
+      />
+
+      {sandboxError && (
+        <p className="agent-error" role="alert">
+          {sandboxError}
+        </p>
+      )}
+
+      {sandboxMessage && (
+        <p className="agent-status" role="status">
+          {sandboxMessage}
+          {sandboxExecutionId && ` Execution ID: ${sandboxExecutionId}`}
+        </p>
+      )}
 
       <section className="content">
         <div className="section-heading">

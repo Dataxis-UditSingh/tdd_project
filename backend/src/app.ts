@@ -1,19 +1,55 @@
-
 import express from 'express';
 import cors from 'cors';
 import { challenges } from './data.js';
 import { requestLogger } from './middleware/request-logger.js';
 import { agentRouterRoutes } from './routes/agent-router.routes.js';
+import { sandboxRoutes } from './routes/sandbox.routes.js';
 
 export const app = express();
 
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+
+const allowedOrigins = new Set(
+  (
+    process.env.CORS_ORIGINS ??
+    'http://localhost:5173,http://127.0.0.1:5173'
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Requests without a browser Origin header are allowed.
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      // Disallowed browser origins receive no CORS permission.
+      callback(null, false);
+    },
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'traceparent',
+      'tracestate',
+      'baggage',
+    ],
+    maxAge: 600,
+  }),
+);
+
+app.use(express.json({ limit: '64kb' }));
 app.use(requestLogger);
+
 app.use('/api/agent-router', agentRouterRoutes);
+app.use('/api/sandboxes', sandboxRoutes);
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
+  return res.json({ status: 'ok' });
 });
 
 app.get('/api/challenges', (req, res) => {
@@ -31,10 +67,14 @@ app.get('/api/challenges', (req, res) => {
 });
 
 app.get('/api/challenges/:id', (req, res) => {
-  const challenge = challenges.find((item) => item.id === req.params.id);
+  const challenge = challenges.find(
+    (item) => item.id === req.params.id,
+  );
 
   if (!challenge) {
-    return res.status(404).json({ message: 'Challenge not found' });
+    return res.status(404).json({
+      message: 'Challenge not found',
+    });
   }
 
   return res.json(challenge);

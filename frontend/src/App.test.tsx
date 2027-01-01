@@ -73,10 +73,25 @@ describe('TDD Challenge Lab', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn()
+        // 1. Challenges API
         .mockResolvedValueOnce({
           ok: true,
           json: async () => [],
         })
+        // 2. Sandbox History API
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            executions: [],
+            pagination: {
+              total: 0,
+              limit: 20,
+              offset: 0,
+              hasMore: false,
+            },
+          }),
+        })
+        // 3. Agent Router API
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
@@ -118,7 +133,7 @@ describe('TDD Challenge Lab', () => {
     ).toBeInTheDocument();
 
     const fetchMock = vi.mocked(fetch);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringContaining('/api/agent-router/execute'),
       expect.objectContaining({
